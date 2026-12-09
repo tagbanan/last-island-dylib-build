@@ -1,0 +1,45 @@
+workflows:
+  ios-dylib:
+    name: Build iOS dylib
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    environment:
+      vars:
+        THEOS: /Users/builder/theos
+    scripts:
+      - name: Prepare Theos
+        script: |
+          set -e
+          git clone --recursive --depth 1 https://github.com/theos/theos.git "$THEOS"
+          brew install ldid
+          git clone --depth 1 https://github.com/theos/sdks.git /tmp/sdks
+          mkdir -p "$THEOS/sdks"
+          cp -R /tmp/sdks/*.sdk "$THEOS/sdks/"
+      - name: Extract source archive
+        script: |
+          set -e
+          ZIP=$(ls *.zip | head -1)
+          echo "Using archive: $ZIP"
+          unzip -o "$ZIP" -d src
+          ls -la src
+      - name: Build tweak
+        script: |
+          set -e
+          MK=$(find src -maxdepth 4 -name Makefile -print -quit)
+          if [ -z "$MK" ]; then echo "Makefile not found"; exit 1; fi
+          DIR=$(dirname "$MK")
+          echo "Building in: $DIR"
+          cd "$DIR"
+          make clean || true
+          make 2>&1 | tee build.log
+      - name: Collect artifacts
+        script: |
+          mkdir -p out
+          find src -name '*.dylib' -exec cp {} out/ \;
+          find src -name '*.plist' -exec cp {} out/ \;
+          find src -name 'build.log' -exec cp {} out/ \;
+          ls -la out
+    artifacts:
+      - out/**/*.dylib
+      - out/**/*.plist
+      - out/**/*.log
