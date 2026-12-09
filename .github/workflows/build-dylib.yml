@@ -30,7 +30,10 @@ jobs:
 
       - name: Extract source archive
         run: |
-          unzip -o hehhehhehe.zip -d src || exit 1
+          ZIP=$(ls *.zip | head -1)
+          if [ -z "$ZIP" ]; then echo "No zip archive found in repository root"; exit 1; fi
+          echo "Using archive: $ZIP"
+          unzip -o "$ZIP" -d src
           ls -la src
 
       - name: Build tweak
