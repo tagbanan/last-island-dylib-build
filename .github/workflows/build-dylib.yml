@@ -1,0 +1,64 @@
+name: Build iOS dylib
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch: {}
+
+jobs:
+  build:
+    runs-on: macos-14
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Theos
+        run: |
+          sudo mkdir -p /opt/theos
+          sudo chown $(whoami) /opt/theos
+          git clone --recursive https://github.com/theos/theos.git /opt/theos
+
+      - name: Install ldid
+        run: brew install ldid
+
+      - name: Download iOS SDK
+        run: |
+          git clone --depth 1 https://github.com/theos/sdks.git /tmp/sdks
+          sudo mkdir -p /opt/theos/sdks
+          sudo cp -R /tmp/sdks/*.sdk /opt/theos/sdks/
+          sudo chown -R $(whoami) /opt/theos/sdks
+
+      - name: Extract source archive
+        run: |
+          unzip -o hehhehhehe.zip -d src || exit 1
+          ls -la src
+
+      - name: Build tweak
+        env:
+          THEOS: /opt/theos
+        run: |
+          MK=$(find src -maxdepth 4 -name Makefile -print -quit)
+          if [ -z "$MK" ]; then echo "Makefile not found"; exit 1; fi
+          DIR=$(dirname "$MK")
+          echo "Building in: $DIR"
+          cd "$DIR"
+          make clean || true
+          make 2>&1 | tee build.log
+          find .theos -name '*.dylib' -o -name '*.plist' | sort
+
+      - name: Upload dylib artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: dylib
+          path: |
+            src/**/.theos/obj/**/*.dylib
+            src/**/.theos/obj/**/*.plist
+          if-no-files-found: error
+
+      - name: Upload build log
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: src/**/build.log
+          if-no-files-found: ignore
