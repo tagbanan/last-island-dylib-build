@@ -15,12 +15,20 @@ workflows:
           git clone --depth 1 https://github.com/theos/sdks.git /tmp/sdks
           mkdir -p "$THEOS/sdks"
           cp -R /tmp/sdks/*.sdk "$THEOS/sdks/"
-      - name: Extract source archive
+      - name: Extract and inspect
         script: |
           set -e
           ZIP=$(ls *.zip | head -1)
           unzip -o "$ZIP" -d src > /dev/null
           cd src/hehhehhehe
+          echo '=== FILTER PLIST ==='
+          cat hehipa.plist
+          echo '=== BINARIES ==='
+          find . -type f \( -name '*.a' -o -name '*.dylib' \) -not -path './.theos/*' -exec ls -la {} \;
+          echo '=== FRAMEWORKS ==='
+          find . -maxdepth 2 -name '*.framework' -type d
+          echo '=== CONSTRUCTORS ==='
+          grep -rn '__attribute__((constructor' --include=*.mm --include=*.m --include=*.cpp . | head -20
           rm -f IMGUI/initializer_list
           for f in $(find . -name '*.c' -not -path './.theos/*'); do cp "$f" "${f%.c}.m"; rm "$f"; done
       - name: Generate Makefile
@@ -29,7 +37,7 @@ workflows:
           mv Makefile Makefile.org 2>/dev/null || true
           cat > Makefile <<'MKEOF'
           TARGET := iphone:clang:latest:15.0
-          ARCHS = arm64 arm64e
+          ARCHS = arm64
           DEBUG = 0
           FINALPACKAGE = 1
 
@@ -61,7 +69,6 @@ workflows:
           if [ -n "$DY" ]; then cp "$DY" "$CM_BUILD_DIR/out/hehipa.dylib"; fi
           cp hehipa.plist "$CM_BUILD_DIR/out/" 2>/dev/null || true
           cd "$CM_BUILD_DIR/out"
-          ls -la
           zip -r -9 hehipa-build.zip hehipa.dylib hehipa.plist build.log 2>/dev/null || true
           ls -la
           echo "make exit: $RC"
