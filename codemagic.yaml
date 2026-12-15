@@ -15,20 +15,21 @@ workflows:
           git clone --depth 1 https://github.com/theos/sdks.git /tmp/sdks || true
           mkdir -p "$THEOS/sdks"
           cp -R /tmp/sdks/*.sdk "$THEOS/sdks/" 2>/dev/null || true
-      - name: Extract and dump key code
+      - name: Patch key check
         script: |
           set -e
           ZIP=$(ls *.zip | head -1)
           unzip -o "$ZIP" -d src > /dev/null
           cd src/hehhehhehe
           echo '########## KeyChecker.h ##########'
-          cat FCUUID/KeyChecker.h 2>/dev/null || echo missing
+          cat FCUUID/KeyChecker.h
           echo '########## KeyChecker.m ##########'
-          cat FCUUID/KeyChecker.m 2>/dev/null || echo missing
-          echo '########## Key usage in sources ##########'
-          grep -rn 'KeyChecker\|checkKey\|isValid\|license\|License' --include=*.mm --include=*.m --include=*.cpp --include=*.h . | head -60
-          echo '########## menu title strings ##########'
-          grep -n 'Begin\|SetNextWindowSize\|ImGui::Text' ImGuiDrawView.mm | head -40
+          cat FCUUID/KeyChecker.m
+          echo '########## login UI ##########'
+          sed -n '680,760p' ImGuiDrawView.mm
+          awk '{print} /- *\(void\)checkKeyWithCompletion:/ && !d {print "    if (completion) { completion(YES); return; }"; d=1}' FCUUID/KeyChecker.m > k.tmp && mv k.tmp FCUUID/KeyChecker.m
+          echo '########## patched head ##########'
+          grep -n -A4 'checkKeyWithCompletion' FCUUID/KeyChecker.m | head -30
           rm -f IMGUI/initializer_list
           for f in $(find . -name '*.c' -not -path './.theos/*'); do cp "$f" "${f%.c}.m"; rm "$f"; done
       - name: Generate Makefile
@@ -57,9 +58,7 @@ workflows:
 
           include $(THEOS_MAKE_PATH)/tweak.mk
           MKEOF
-          cat > nullcode.plist <<'PLEOF'
-          { Filter = { Bundles = ( "com.herogame.ios.lastdayrules" ); }; }
-          PLEOF
+          printf '{ Filter = { Bundles = ( "com.herogame.ios.lastdayrules" ); }; }\n' > nullcode.plist
       - name: Build and package
         script: |
           cd src/hehhehhehe
