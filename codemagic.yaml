@@ -21,33 +21,48 @@ workflows:
           ZIP=$(ls *.zip | head -1)
           echo "Using archive: $ZIP"
           unzip -o "$ZIP" -d src > /dev/null
-          echo '--- top level ---'
-          ls -la src
-          echo '--- project root ---'
-          ls -la src/hehhehhehe
-      - name: Inspect build files
+          ls "src/hehhehhehe" | head -40
+      - name: Generate Makefile
         script: |
-          echo '--- all Makefiles ---'
-          find src -name Makefile -not -path '*/.git/*' | while read -r f; do echo "== $f =="; head -6 "$f"; done
-          echo '--- theos-like Makefiles ---'
-          grep -rl 'THEOS' --include=Makefile src || echo none
-          echo '--- tweak sources ---'
-          find src -name '*.xm' -o -name 'control' -o -name '*.md' | head -20
+          cd src/hehhehhehe
+          mv Makefile Makefile.org || true
+          cat > Makefile <<'MKEOF'
+          TARGET := iphone:clang:latest:15.0
+          ARCHS = arm64 arm64e
+          DEBUG = 0
+          FINALPACKAGE = 1
+
+          include $(THEOS)/makefiles/common.mk
+
+          TWEAK_NAME = hehipa
+
+          hehipa_FILES = $(shell find . -type f -name '*.m' -not -path './.theos/*' -not -path './CydiaSubstrate.framework/*' -not -path './JRMemory.framework/*' | sed 's|^./||' | sort)
+          hehipa_FILES += $(shell find . -type f -name '*.mm' -not -path './.theos/*' -not -path './CydiaSubstrate.framework/*' -not -path './JRMemory.framework/*' | sed 's|^./||' | sort)
+          hehipa_FILES += $(shell find . -type f -name '*.cpp' -not -path './.theos/*' -not -path './CydiaSubstrate.framework/*' -not -path './JRMemory.framework/*' | sed 's|^./||' | sort)
+          hehipa_FILES += $(shell find . -type f -name '*.c' -not -path './.theos/*' -not -path './CydiaSubstrate.framework/*' -not -path './JRMemory.framework/*' | sed 's|^./||' | sort)
+
+          hehipa_FRAMEWORKS = UIKit Foundation QuartzCore CoreGraphics Metal MetalKit AVFoundation CoreFoundation CoreText ImageIO
+          hehipa_CFLAGS = -fobjc-arc -I. -I./IMGUI -I./KittyMemory -Wno-error
+          hehipa_CCFLAGS = -fobjc-arc -std=c++17 -I. -I./IMGUI -I./KittyMemory -Wno-error
+          hehipa_LDFLAGS = -F./ -framework JRMemory -framework CydiaSubstrate
+          hehipa_INSTALL_PATH = /Library/MobileSubstrate/DynamicLibraries
+
+          include $(THEOS_MAKE_PATH)/tweak.mk
+          MKEOF
+          echo '--- generated Makefile ---'
+          head -12 Makefile
       - name: Build tweak
         script: |
-          MK=$(grep -rl 'THEOS' --include=Makefile src | head -1)
-          if [ -z "$MK" ]; then echo 'No Theos Makefile found'; exit 1; fi
-          DIR=$(dirname "$MK")
-          echo "Building in: $DIR"
-          cd "$DIR"
-          make clean > /dev/null 2>&1 || true
+          cd src/hehhehhehe
           set +e
+          make clean > /dev/null 2>&1
           make 2>&1 | tee build.log
           RC=${PIPESTATUS[0]}
-          set -e
           mkdir -p "$CM_BUILD_DIR/out"
           cp build.log "$CM_BUILD_DIR/out/" || true
-          find . \( -name '*.dylib' -o -name '*.plist' \) -exec cp {} "$CM_BUILD_DIR/out/" \; || true
+          find .theos/obj -name '*.dylib' -exec cp {} "$CM_BUILD_DIR/out/" \; 2>/dev/null || true
+          find . -name 'hehipa.plist' -exec cp {} "$CM_BUILD_DIR/out/" \; 2>/dev/null || true
+          echo "make exit: $RC"
           ls -la "$CM_BUILD_DIR/out"
           exit $RC
     artifacts:
