@@ -10,11 +10,11 @@ workflows:
       - name: Prepare Theos
         script: |
           set -e
-          git clone --recursive --depth 1 https://github.com/theos/theos.git "$THEOS"
+          git clone --recursive --depth 1 https://github.com/theos/theos.git "$THEOS" || true
           brew install ldid
-          git clone --depth 1 https://github.com/theos/sdks.git /tmp/sdks
+          git clone --depth 1 https://github.com/theos/sdks.git /tmp/sdks || true
           mkdir -p "$THEOS/sdks"
-          cp -R /tmp/sdks/*.sdk "$THEOS/sdks/"
+          cp -R /tmp/sdks/*.sdk "$THEOS/sdks/" 2>/dev/null || true
       - name: Extract and inspect
         script: |
           set -e
@@ -25,10 +25,8 @@ workflows:
           cat hehipa.plist
           echo '=== BINARIES ==='
           find . -type f \( -name '*.a' -o -name '*.dylib' \) -not -path './.theos/*' -exec ls -la {} \;
-          echo '=== FRAMEWORKS ==='
-          find . -maxdepth 2 -name '*.framework' -type d
           echo '=== CONSTRUCTORS ==='
-          grep -rn '__attribute__((constructor' --include=*.mm --include=*.m --include=*.cpp . | head -20
+          grep -rn 'constructor' --include=*.mm --include=*.m --include=*.cpp . | head -20
           rm -f IMGUI/initializer_list
           for f in $(find . -name '*.c' -not -path './.theos/*'); do cp "$f" "${f%.c}.m"; rm "$f"; done
       - name: Generate Makefile
@@ -50,7 +48,7 @@ workflows:
           hehipa_FRAMEWORKS = UIKit Foundation QuartzCore CoreGraphics Metal MetalKit AVFoundation CoreFoundation CoreText ImageIO
           hehipa_CFLAGS = -fobjc-arc -I. -I./IMGUI -I./KittyMemory -Wno-error
           hehipa_CCFLAGS = -fobjc-arc -std=c++17 -I. -I./IMGUI -I./KittyMemory -Wno-error
-          hehipa_LDFLAGS = -F./ -framework JRMemory -framework CydiaSubstrate -Wl,-undefined,dynamic_lookup
+          hehipa_LDFLAGS = -F./ -weak_framework JRMemory -weak_framework CydiaSubstrate -Wl,-undefined,dynamic_lookup
           hehipa_INSTALL_PATH = /Library/MobileSubstrate/DynamicLibraries
 
           include $(THEOS_MAKE_PATH)/tweak.mk
@@ -66,9 +64,13 @@ workflows:
           cp build.log "$CM_BUILD_DIR/out/" || true
           DY=$(find .theos/obj -name 'hehipa.dylib' | head -1)
           echo "dylib path: $DY"
-          if [ -n "$DY" ]; then cp "$DY" "$CM_BUILD_DIR/out/hehipa.dylib"; fi
+          if [ -n "$DY" ]; then
+            strip -x "$DY" -o "$CM_BUILD_DIR/out/hehipa.dylib" 2>/dev/null || cp "$DY" "$CM_BUILD_DIR/out/hehipa.dylib"
+          fi
           cp hehipa.plist "$CM_BUILD_DIR/out/" 2>/dev/null || true
           cd "$CM_BUILD_DIR/out"
+          echo '=== LOAD COMMANDS OF CydiaSubstrate/JRMemory ==='
+          otool -L hehipa.dylib | head -20
           zip -r -9 hehipa-build.zip hehipa.dylib hehipa.plist build.log 2>/dev/null || true
           ls -la
           echo "make exit: $RC"
