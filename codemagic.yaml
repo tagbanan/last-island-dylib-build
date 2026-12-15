@@ -23,13 +23,8 @@ workflows:
           cd src/hehhehhehe
           rm -f IMGUI/initializer_list
           for f in $(find . -name '*.c' -not -path './.theos/*'); do cp "$f" "${f%.c}.m"; rm "$f"; done
-          echo '--- static libs ---'
-          find . -name '*.a' -not -path './.theos/*' -exec ls -la {} \;
-          echo '--- bundled dylibs ---'
-          find . -name '*.dylib' -not -path './.theos/*' -exec ls -la {} \;
-          echo '--- dobby symbols in dylib ---'
-          D=$(find . -name 'libdobby.dylib' | head -1)
-          if [ -n "$D" ]; then nm -gU "$D" 2>/dev/null | grep -i 'dobby' | head -20; fi
+          echo '--- duplicate basenames ---'
+          find . -type f \( -name '*.m' -o -name '*.mm' -o -name '*.cpp' \) -not -path './.theos/*' | sed 's|^./||' | awk -F/ '{print $NF}' | sort | uniq -d
       - name: Generate Makefile
         script: |
           cd src/hehhehhehe
@@ -44,9 +39,7 @@ workflows:
 
           TWEAK_NAME = hehipa
 
-          hehipa_FILES = $(shell find . -type f -name '*.m' -not -path './.theos/*' -not -path './CydiaSubstrate.framework/*' -not -path './JRMemory.framework/*' | sed 's|^./||' | sort)
-          hehipa_FILES += $(shell find . -type f -name '*.mm' -not -path './.theos/*' -not -path './CydiaSubstrate.framework/*' -not -path './JRMemory.framework/*' | sed 's|^./||' | sort)
-          hehipa_FILES += $(shell find . -type f -name '*.cpp' -not -path './.theos/*' -not -path './CydiaSubstrate.framework/*' -not -path './JRMemory.framework/*' | sed 's|^./||' | sort)
+          hehipa_FILES = $(shell find . -type f \( -name '*.m' -o -name '*.mm' -o -name '*.cpp' \) -not -path './.theos/*' -not -path './CydiaSubstrate.framework/*' -not -path './JRMemory.framework/*' | sed 's|^./||' | awk -F/ '{if (!seen[$NF]++) print}' | sort)
 
           hehipa_FRAMEWORKS = UIKit Foundation QuartzCore CoreGraphics Metal MetalKit AVFoundation CoreFoundation CoreText ImageIO
           hehipa_CFLAGS = -fobjc-arc -I. -I./IMGUI -I./KittyMemory -Wno-error
