@@ -20,20 +20,23 @@ workflows:
           set -e
           ZIP=$(ls *.zip | head -1)
           echo "Using archive: $ZIP"
-          unzip -o "$ZIP" -d src
+          unzip -o "$ZIP" -d src > /dev/null
+          echo '--- top level ---'
           ls -la src
-      - name: Normalize Makefile
+          echo '--- project root ---'
+          ls -la src/hehhehhehe
+      - name: Inspect build files
         script: |
-          set -e
-          MK=$(find src -maxdepth 4 -name Makefile -print -quit)
-          echo "Makefile: $MK"
-          perl -i -pe 's/\r\n/\n/g' "$MK"
-          perl -i -pe 's/^\xEF\xBB\xBF//' "$MK"
-          head -3 "$MK"
+          echo '--- all Makefiles ---'
+          find src -name Makefile -not -path '*/.git/*' | while read -r f; do echo "== $f =="; head -6 "$f"; done
+          echo '--- theos-like Makefiles ---'
+          grep -rl 'THEOS' --include=Makefile src || echo none
+          echo '--- tweak sources ---'
+          find src -name '*.xm' -o -name 'control' -o -name '*.md' | head -20
       - name: Build tweak
         script: |
-          set -e
-          MK=$(find src -maxdepth 4 -name Makefile -print -quit)
+          MK=$(grep -rl 'THEOS' --include=Makefile src | head -1)
+          if [ -z "$MK" ]; then echo 'No Theos Makefile found'; exit 1; fi
           DIR=$(dirname "$MK")
           echo "Building in: $DIR"
           cd "$DIR"
@@ -45,7 +48,6 @@ workflows:
           mkdir -p "$CM_BUILD_DIR/out"
           cp build.log "$CM_BUILD_DIR/out/" || true
           find . \( -name '*.dylib' -o -name '*.plist' \) -exec cp {} "$CM_BUILD_DIR/out/" \; || true
-          echo "make exit code: $RC"
           ls -la "$CM_BUILD_DIR/out"
           exit $RC
     artifacts:
