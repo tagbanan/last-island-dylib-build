@@ -19,13 +19,18 @@ workflows:
         script: |
           set -e
           ZIP=$(ls *.zip | head -1)
-          echo "Using archive: $ZIP"
           unzip -o "$ZIP" -d src > /dev/null
-          ls "src/hehhehhehe" | head -40
+          cd src/hehhehhehe
+          echo '--- extensionless IMGUI files ---'
+          find IMGUI -maxdepth 1 -type f ! -name '*.*' -print
+          rm -f IMGUI/initializer_list
+          echo '--- converting C files to ObjC ---'
+          for f in $(find . -name '*.c' -not -path './.theos/*'); do echo "$f"; cp "$f" "${f%.c}.m"; rm "$f"; done
+          ls -la | head -30
       - name: Generate Makefile
         script: |
           cd src/hehhehhehe
-          mv Makefile Makefile.org || true
+          mv Makefile Makefile.org 2>/dev/null || true
           cat > Makefile <<'MKEOF'
           TARGET := iphone:clang:latest:15.0
           ARCHS = arm64 arm64e
@@ -39,7 +44,6 @@ workflows:
           hehipa_FILES = $(shell find . -type f -name '*.m' -not -path './.theos/*' -not -path './CydiaSubstrate.framework/*' -not -path './JRMemory.framework/*' | sed 's|^./||' | sort)
           hehipa_FILES += $(shell find . -type f -name '*.mm' -not -path './.theos/*' -not -path './CydiaSubstrate.framework/*' -not -path './JRMemory.framework/*' | sed 's|^./||' | sort)
           hehipa_FILES += $(shell find . -type f -name '*.cpp' -not -path './.theos/*' -not -path './CydiaSubstrate.framework/*' -not -path './JRMemory.framework/*' | sed 's|^./||' | sort)
-          hehipa_FILES += $(shell find . -type f -name '*.c' -not -path './.theos/*' -not -path './CydiaSubstrate.framework/*' -not -path './JRMemory.framework/*' | sed 's|^./||' | sort)
 
           hehipa_FRAMEWORKS = UIKit Foundation QuartzCore CoreGraphics Metal MetalKit AVFoundation CoreFoundation CoreText ImageIO
           hehipa_CFLAGS = -fobjc-arc -I. -I./IMGUI -I./KittyMemory -Wno-error
@@ -49,8 +53,8 @@ workflows:
 
           include $(THEOS_MAKE_PATH)/tweak.mk
           MKEOF
-          echo '--- generated Makefile ---'
-          head -12 Makefile
+          echo '--- files count ---'
+          grep -c . Makefile
       - name: Build tweak
         script: |
           cd src/hehhehhehe
