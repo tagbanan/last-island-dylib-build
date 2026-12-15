@@ -23,8 +23,6 @@ workflows:
           cd src/hehhehhehe
           rm -f IMGUI/initializer_list
           for f in $(find . -name '*.c' -not -path './.theos/*'); do cp "$f" "${f%.c}.m"; rm "$f"; done
-          echo '--- duplicate basenames ---'
-          find . -type f \( -name '*.m' -o -name '*.mm' -o -name '*.cpp' \) -not -path './.theos/*' | sed 's|^./||' | awk -F/ '{print $NF}' | sort | uniq -d
       - name: Generate Makefile
         script: |
           cd src/hehhehhehe
@@ -39,7 +37,7 @@ workflows:
 
           TWEAK_NAME = hehipa
 
-          hehipa_FILES = $(shell find . -type f \( -name '*.m' -o -name '*.mm' -o -name '*.cpp' \) -not -path './.theos/*' -not -path './CydiaSubstrate.framework/*' -not -path './JRMemory.framework/*' | sed 's|^./||' | awk -F/ '{if (!seen[$NF]++) print}' | sort)
+          hehipa_FILES = $(shell find . -type f \( -name '*.m' -o -name '*.mm' -o -name '*.cpp' \) -not -path './.theos/*' -not -path './CydiaSubstrate.framework/*' -not -path './JRMemory.framework/*' | sed 's|^./||' | awk -F/ '{if (!seen[$$NF]++) print}' | sort)
 
           hehipa_FRAMEWORKS = UIKit Foundation QuartzCore CoreGraphics Metal MetalKit AVFoundation CoreFoundation CoreText ImageIO
           hehipa_CFLAGS = -fobjc-arc -I. -I./IMGUI -I./KittyMemory -Wno-error
@@ -49,7 +47,7 @@ workflows:
 
           include $(THEOS_MAKE_PATH)/tweak.mk
           MKEOF
-      - name: Build tweak
+      - name: Build and package
         script: |
           cd src/hehhehhehe
           set +e
@@ -58,12 +56,15 @@ workflows:
           RC=${PIPESTATUS[0]}
           mkdir -p "$CM_BUILD_DIR/out"
           cp build.log "$CM_BUILD_DIR/out/" || true
-          find .theos/obj -name '*.dylib' -exec cp {} "$CM_BUILD_DIR/out/" \; 2>/dev/null || true
-          find . -name 'hehipa.plist' -exec cp {} "$CM_BUILD_DIR/out/" \; 2>/dev/null || true
+          DY=$(find .theos/obj -name 'hehipa.dylib' | head -1)
+          echo "dylib path: $DY"
+          if [ -n "$DY" ]; then cp "$DY" "$CM_BUILD_DIR/out/hehipa.dylib"; fi
+          cp hehipa.plist "$CM_BUILD_DIR/out/" 2>/dev/null || true
+          cd "$CM_BUILD_DIR/out"
+          ls -la
+          zip -r -9 hehipa-build.zip hehipa.dylib hehipa.plist build.log 2>/dev/null || true
+          ls -la
           echo "make exit: $RC"
-          ls -la "$CM_BUILD_DIR/out"
           exit $RC
     artifacts:
-      - out/**/*.dylib
-      - out/**/*.plist
-      - out/**/*.log
+      - out/*
