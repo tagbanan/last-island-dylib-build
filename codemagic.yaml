@@ -15,20 +15,17 @@ workflows:
           git clone --depth 1 https://github.com/theos/sdks.git /tmp/sdks || true
           mkdir -p "$THEOS/sdks"
           cp -R /tmp/sdks/*.sdk "$THEOS/sdks/" 2>/dev/null || true
-      - name: Extract and inspect
+      - name: Extract source
         script: |
           set -e
           ZIP=$(ls *.zip | head -1)
           unzip -o "$ZIP" -d src > /dev/null
           cd src/hehhehhehe
-          echo '=== FILTER PLIST ==='
-          cat hehipa.plist
-          echo '=== BINARIES ==='
-          find . -type f \( -name '*.a' -o -name '*.dylib' \) -not -path './.theos/*' -exec ls -la {} \;
-          echo '=== CONSTRUCTORS ==='
-          grep -rn 'constructor' --include=*.mm --include=*.m --include=*.cpp . | head -20
           rm -f IMGUI/initializer_list
           for f in $(find . -name '*.c' -not -path './.theos/*'); do cp "$f" "${f%.c}.m"; rm "$f"; done
+          echo '=== dobby static-inline symbols ==='
+          nm -g 5Toubun/libdobby_fixed.a 2>/dev/null | grep -c 'dobby_static_inline\|instrument_bridge' || echo 0
+          nm -g 5Toubun/libdobby.a 2>/dev/null | grep -c 'dobby_static_inline\|instrument_bridge' || echo 0
       - name: Generate Makefile
         script: |
           cd src/hehhehhehe
@@ -45,14 +42,17 @@ workflows:
 
           hehipa_FILES = $(shell find . -type f \( -name '*.m' -o -name '*.mm' -o -name '*.cpp' \) -not -path './.theos/*' -not -path './CydiaSubstrate.framework/*' -not -path './JRMemory.framework/*' | sed 's|^./||' | awk -F/ '{if (!seen[$$NF]++) print}' | sort)
 
+          DOBBY_LIB = $(shell ls 5Toubun/libdobby_fixed.a 2>/dev/null || ls 5Toubun/libdobby.a 2>/dev/null)
+
           hehipa_FRAMEWORKS = UIKit Foundation QuartzCore CoreGraphics Metal MetalKit AVFoundation CoreFoundation CoreText ImageIO
-          hehipa_CFLAGS = -fobjc-arc -I. -I./IMGUI -I./KittyMemory -Wno-error
-          hehipa_CCFLAGS = -fobjc-arc -std=c++17 -I. -I./IMGUI -I./KittyMemory -Wno-error
-          hehipa_LDFLAGS = -F./ -weak_framework JRMemory -weak_framework CydiaSubstrate -Wl,-undefined,dynamic_lookup
+          hehipa_CFLAGS = -fobjc-arc -I. -I./IMGUI -I./KittyMemory -I./5Toubun -Wno-error
+          hehipa_CCFLAGS = -fobjc-arc -std=c++17 -I. -I./IMGUI -I./KittyMemory -I./5Toubun -Wno-error
+          hehipa_LDFLAGS = -F./ -weak_framework JRMemory -weak_framework CydiaSubstrate $(DOBBY_LIB) -lc++
           hehipa_INSTALL_PATH = /Library/MobileSubstrate/DynamicLibraries
 
           include $(THEOS_MAKE_PATH)/tweak.mk
           MKEOF
+          echo "DOBBY lib: $(ls 5Toubun/libdobby_fixed.a 2>/dev/null || echo none)"
       - name: Build and package
         script: |
           cd src/hehhehhehe
@@ -69,8 +69,10 @@ workflows:
           fi
           cp hehipa.plist "$CM_BUILD_DIR/out/" 2>/dev/null || true
           cd "$CM_BUILD_DIR/out"
-          echo '=== LOAD COMMANDS OF CydiaSubstrate/JRMemory ==='
-          otool -L hehipa.dylib | head -20
+          echo '=== our undefined dobby symbols (must be empty) ==='
+          nm -u hehipa.dylib 2>/dev/null | grep -i dobby || echo NONE
+          echo '=== loader deps ==='
+          otool -L hehipa.dylib 2>/dev/null | head -20
           zip -r -9 hehipa-build.zip hehipa.dylib hehipa.plist build.log 2>/dev/null || true
           ls -la
           echo "make exit: $RC"
