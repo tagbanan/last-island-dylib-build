@@ -10,42 +10,44 @@ workflows:
       - name: Prepare Theos
         script: |
           set -e
-          git clone --recursive --depth 1 https://github.com/theos/theos.git $THEOS
+          git clone --recursive --depth 1 https://github.com/theos/theos.git "$THEOS"
           brew install ldid
           git clone --depth 1 https://github.com/theos/sdks.git /tmp/sdks
-          mkdir -p $THEOS/sdks
-          cp -R /tmp/sdks/*.sdk $THEOS/sdks/
+          mkdir -p "$THEOS/sdks"
+          cp -R /tmp/sdks/*.sdk "$THEOS/sdks/"
       - name: Extract source archive
         script: |
           set -e
           ZIP=$(ls *.zip | head -1)
-          echo Using archive $ZIP
-          unzip -o $ZIP -d src
+          echo "Using archive: $ZIP"
+          unzip -o "$ZIP" -d src
           ls -la src
       - name: Normalize Makefile
         script: |
           set -e
           MK=$(find src -maxdepth 4 -name Makefile -print -quit)
-          echo Makefile $MK
-          perl -i -pe s/\r\n/\n/g $MK
-          head -3 $MK | cat -A
+          echo "Makefile: $MK"
+          perl -i -pe 's/\r\n/\n/g' "$MK"
+          perl -i -pe 's/^\xEF\xBB\xBF//' "$MK"
+          head -3 "$MK"
       - name: Build tweak
         script: |
           set -e
           MK=$(find src -maxdepth 4 -name Makefile -print -quit)
-          DIR=$(dirname $MK)
-          echo Building in $DIR
-          cd $DIR
-          make clean || true
-          make 2>&1 | tee build.log || true
-          find . -name *.dylib -o -name *.plist | sort
-      - name: Collect artifacts
-        script: |
-          mkdir -p out
-          find src -name *.dylib -exec cp {} out/ \; || true
-          find src -name *.plist -exec cp {} out/ \; || true
-          find src -name build.log -exec cp {} out/ \; || true
-          ls -la out
+          DIR=$(dirname "$MK")
+          echo "Building in: $DIR"
+          cd "$DIR"
+          make clean > /dev/null 2>&1 || true
+          set +e
+          make 2>&1 | tee build.log
+          RC=${PIPESTATUS[0]}
+          set -e
+          mkdir -p "$CM_BUILD_DIR/out"
+          cp build.log "$CM_BUILD_DIR/out/" || true
+          find . \( -name '*.dylib' -o -name '*.plist' \) -exec cp {} "$CM_BUILD_DIR/out/" \; || true
+          echo "make exit code: $RC"
+          ls -la "$CM_BUILD_DIR/out"
+          exit $RC
     artifacts:
       - out/**/*.dylib
       - out/**/*.plist
