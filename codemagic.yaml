@@ -15,21 +15,22 @@ workflows:
           git clone --depth 1 https://github.com/theos/sdks.git /tmp/sdks || true
           mkdir -p "$THEOS/sdks"
           cp -R /tmp/sdks/*.sdk "$THEOS/sdks/" 2>/dev/null || true
-      - name: Patch key check
+      - name: Patch source
         script: |
           set -e
           ZIP=$(ls *.zip | head -1)
           unzip -o "$ZIP" -d src > /dev/null
           cd src/hehhehhehe
-          echo '########## KeyChecker.h ##########'
-          cat FCUUID/KeyChecker.h
-          echo '########## KeyChecker.m ##########'
-          cat FCUUID/KeyChecker.m
-          echo '########## login UI ##########'
-          sed -n '680,760p' ImGuiDrawView.mm
+          echo '########## login gate ##########'
+          sed -n '655,706p' ImGuiDrawView.mm
+          echo '########## gate flags ##########'
+          grep -n 'isLogin\|isValid\|isShowMenu\|Login' ImGuiDrawView.mm | head -30
+          echo '########## branding strings ##########'
+          grep -rn 'HEXIPA\|HexIpa\|hexipa\|hehipa' --include=*.mm --include=*.h --include=*.m . | head -30
+          echo '########## patch ##########'
           awk '{print} /- *\(void\)checkKeyWithCompletion:/ && !d {print "    if (completion) { completion(YES); return; }"; d=1}' FCUUID/KeyChecker.m > k.tmp && mv k.tmp FCUUID/KeyChecker.m
-          echo '########## patched head ##########'
-          grep -n -A4 'checkKeyWithCompletion' FCUUID/KeyChecker.m | head -30
+          perl -pi -e 's/HEXIPA/null code/g; s/HexIpa/null code/g; s/hexipa/nullcode/g; s/hehipa/nullcode/g' ImGuiDrawView.mm
+          grep -n 'null code\|nullcode' ImGuiDrawView.mm | head -10
           rm -f IMGUI/initializer_list
           for f in $(find . -name '*.c' -not -path './.theos/*'); do cp "$f" "${f%.c}.m"; rm "$f"; done
       - name: Generate Makefile
