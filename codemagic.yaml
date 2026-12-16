@@ -62,7 +62,7 @@ workflows:
             "static NCToggler *ncHolder = nil;",
             "",
           ])
-          a = s.find("static bool MenDeal")
+          a = s.find("@implementation")
           print("anchor:", a)
           if a >= 0: s = s[:a] + decl + s[a:]
           g = 'if([defaults boolForKey:@(ENCRYPT("menu"))])'
@@ -110,7 +110,7 @@ workflows:
           rm -f IMGUI/initializer_list
           for f in $(find . -name '*.c' -not -path './.theos/*'); do cp "$f" "${f%.c}.m"; rm "$f"; done
           echo '########## VERIFY ##########'
-          grep -n 'scaleBase\|onPinch\|onPan' ImGuiDrawView.mm | head -12
+          grep -n 'scaleBase\|onPinch\|onPan' ImGuiDrawView.mm | head -8
           grep -n 'if(ncMenuOpen)\|MenDeal = ncMenuOpen' ImGuiDrawView.mm | head -5
           echo '############# END #############'
       - name: Generate Makefile
