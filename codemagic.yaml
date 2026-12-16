@@ -22,17 +22,40 @@ workflows:
           unzip -o "$ZIP" -d src > /dev/null
           cd src/hehhehhehe
           awk '{print} /- *\(void\)checkKeyWithCompletion:/ && !d {print "    if (completion) { completion(YES); return; }"; d=1}' FCUUID/KeyChecker.m > k.tmp && mv k.tmp FCUUID/KeyChecker.m
-          perl -pi -e 's/if\(\[defaults boolForKey:@\(ENCRYPT\("auth"\)\)\] != YES\)/if(0)/' ImGuiDrawView.mm
           perl -pi -e 's/HEXIPA/null code/g; s/HexIpa/null code/g' ImGuiDrawView.mm
           perl -pi -e 's/hexipakey/nullcodekey/g; s/hexipadeviceid/nullcodedeviceid/g' ImGuiDrawView.mm
+          python3 - <<'PYEOF'
+          import re
+          p = "ImGuiDrawView.mm"
+          s = open(p, encoding="utf-8", errors="replace").read()
+          gate_old = 'if([defaults boolForKey:@(ENCRYPT("menu"))])'
+          print("gate count:", s.count(gate_old))
+          s = s.replace(gate_old, 'if(true)')
+          m = re.search(r'if\(\[defaults boolForKey:@\(ENCRYPT\("auth"\)\)\] != YES\) \{.*?ImGui::End\(\);\s*\}', s, re.S)
+          print("login block found:", bool(m))
+          icon = 'if(1) {\n        ImGui::SetNextWindowPos(ImVec2(16, 140), ImGuiCond_FirstUseEver);\n        ImGui::SetNextWindowSize(ImVec2(70, 70), ImGuiCond_FirstUseEver);\n        ImGuiWindowFlags fnc = ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoBringToFrontOnFocus;\n        ImGui::Begin("##nullcode_icon", nullptr, fnc);\n        if (ImGui::Button("NC", ImVec2(54, 54))) { MenDeal = !MenDeal; }\n        ImGui::End();\n    }'
+          if m:
+              s = s[:m.start()] + icon + s[m.end():]
+          n = len(re.findall(r'^\s*- \(void\)showAlert', s, re.M))
+          print("showAlert methods:", n)
+          s = re.sub(r'(^\s*- \(void\)showAlert[^\n]*\{)', r'\1\n    return;', s, flags=re.M)
+          open(p, "w", encoding="utf-8").write(s)
+          print("patch done")
+          PYEOF
           rm -f IMGUI/initializer_list
           for f in $(find . -name '*.c' -not -path './.theos/*'); do cp "$f" "${f%.c}.m"; rm "$f"; done
-          echo '########## verify ##########'
-          grep -n 'if(0)' ImGuiDrawView.mm | head -5
-          grep -n 'boolForKey' ImGuiDrawView.mm | head -5
-          grep -n 'null code' ImGuiDrawView.mm | head -5
-          grep -n 'completion(YES)' FCUUID/KeyChecker.m | head -3
-          echo '######## end verify ########'
+          echo '########## VERIFY ##########'
+          grep -n 'nullcode_icon' ImGuiDrawView.mm | head -3
+          grep -n 'if(true)' ImGuiDrawView.mm | head -5
+          echo '########## MENDEAL ##########'
+          grep -n 'MenDeal' ImGuiDrawView.mm | head -15
+          echo '########## 150-215 ##########'
+          sed -n '150,215p' ImGuiDrawView.mm
+          echo '########## 295-425 ##########'
+          sed -n '295,425p' ImGuiDrawView.mm
+          echo '########## 838-862 ##########'
+          sed -n '838,862p' ImGuiDrawView.mm
+          echo '############# END #############'
       - name: Generate Makefile
         script: |
           cd src/hehhehhehe
