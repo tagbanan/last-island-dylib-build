@@ -1,0 +1,7 @@
+ImGui::Begin("null code", nullptr, 0);
+ImGui::Text("null code SAFE MODE");
+static int ncTick = 0;
+ncTick++;
+ImGui::Text("menu ticks: %d", ncTick);
+if (ImGui::Button("Close menu")) { ncMenuOpen = false; }
+ImGui::End();
