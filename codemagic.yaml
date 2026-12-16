@@ -90,7 +90,7 @@ workflows:
             "static NCToggler *ncHolder = nil;",
             "",
           ])
-          g = "if([defaults boolForKey:@" + AT + "(ENCRYPT(" + Q + "menu" + Q + "))])"
+          g = "if([defaults boolForKey:" + AT + "(ENCRYPT(" + Q + "menu" + Q + "))])"
           a = s.find("@implementation")
           print("anchor:", a)
           if a >= 0: s = s[:a] + decl + s[a:]
@@ -139,7 +139,7 @@ workflows:
             "    MenDeal = ncMenuOpen;",
             "}",
           ])
-          m = re.search(r"if\(\[defaults boolForKey:@" + AT + "\(ENCRYPT\(" + Q + "auth" + Q + "\)\)\] != YES\) \{.*?ImGui::End\(\);\s*\}", s, re.S)
+          m = re.search(r"if\(\[defaults boolForKey:" + AT + "\(ENCRYPT\(" + Q + "auth" + Q + "\)\)\] != YES\) \{.*?ImGui::End\(\);\s*\}", s, re.S)
           print("login block:", bool(m))
           if m: s = s[:m.start()] + icon + s[m.end():]
           zc = len(re.findall(r"^\s*void\s+zisha\s*\(int\s+socketid\)\s*\{", s, re.M))
@@ -161,7 +161,6 @@ workflows:
           for f in $(find . -name '*.c' -not -path './.theos/*'); do cp "$f" "${f%.c}.m"; rm "$f"; done
           echo '########## VERIFY ##########'
           grep -n 'badge\|@try\|68, 68' ImGuiDrawView.mm | head -6
-          grep -n 'void zisha\|void hunjia' ImGuiDrawView.mm | head -6
           grep -n 'if(ncMenuOpen)\|MenDeal = ncMenuOpen' ImGuiDrawView.mm | head -4
           echo '############# END #############'
       - name: Generate Makefile
