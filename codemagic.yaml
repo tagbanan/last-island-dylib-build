@@ -26,6 +26,8 @@ workflows:
           perl -pi -e 's/hexipakey/nullcodekey/g; s/hexipadeviceid/nullcodedeviceid/g' ImGuiDrawView.mm
           python3 - <<'PYEOF'
           import re
+          Q = chr(34)
+          AT = chr(64)
           p = "ImGuiDrawView.mm"
           s = open(p, encoding="utf-8", errors="replace").read()
           decl = "\n".join([
@@ -37,21 +39,8 @@ workflows:
             "- (void)onPinch:(UIPinchGestureRecognizer *)g;",
             "- (void)onPan:(UIPanGestureRecognizer *)g;",
             "- (UIImage *)badge;",
-            "+ (void)installHandler;",
             "@end",
             "@implementation NCToggler",
-            "+ (void)installHandler {",
-            "    NSSetUncaughtExceptionHandler(^(NSException *e) {",
-            "        NSMutableArray *lg = [NSMutableArray new];",
-            "        [lg addObject:[NSString stringWithFormat:\"%@: %@\", e.name ?: \"?\", e.reason ?: \"?\"]];",
-            "        if (e.callStackSymbols) [lg addObjectsFromArray:e.callStackSymbols];",
-            "        NSString *dir = NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES).firstObject;",
-            "        if (!dir) dir = NSTemporaryDirectory();",
-            "        NSString *fp = [dir stringByAppendingPathComponent:\"nc_error.txt\"];",
-            "        NSString *txt = [[lg componentsJoinedByString:\"\\n\"] stringByAppendingString:\"\\n\"];",
-            "        [txt writeToFile:fp atomically:YES encoding:NSUTF8StringEncoding error:nil];",
-            "    });",
-            "}",
             "- (void)toggle { ncMenuOpen = !ncMenuOpen; }",
             "- (UIImage *)badge {",
             "    CGSize sz = CGSizeMake(136, 136);",
@@ -74,7 +63,7 @@ workflows:
             "    NSMutableParagraphStyle *ps = [NSMutableParagraphStyle new];",
             "    ps.alignment = NSTextAlignmentCenter;",
             "    NSDictionary *at = @{ NSFontAttributeName: [UIFont boldSystemFontOfSize:26], NSForegroundColorAttributeName: [UIColor whiteColor], NSParagraphStyleAttributeName: ps };",
-            "    [\"NC\" drawInRect:CGRectMake(0, 92, 136, 32) withAttributes:at];",
+            "    [" + AT + Q + "NC" + Q + " drawInRect:CGRectMake(0, 92, 136, 32) withAttributes:at];",
             "    UIImage *out = UIGraphicsGetImageFromCurrentImageContext();",
             "    UIGraphicsEndImageContext();",
             "    return out;",
@@ -82,13 +71,13 @@ workflows:
             "- (void)onPinch:(UIPinchGestureRecognizer *)g {",
             "    NSUserDefaults *d = [NSUserDefaults standardUserDefaults];",
             "    if (g.state == UIGestureRecognizerStateBegan) {",
-            "        float cur = [d floatForKey:\"scaleM\"];",
+            "        float cur = [d floatForKey:" + AT + Q + "scaleM" + Q + "];",
             "        self.scaleBase = (cur <= 0) ? 0.674f : cur;",
             "    }",
             "    float nv = self.scaleBase * g.scale;",
             "    if (nv < 0.35f) nv = 0.35f;",
             "    if (nv > 3.0f) nv = 3.0f;",
-            "    [d setFloat:nv forKey:\"scaleM\"];",
+            "    [d setFloat:nv forKey:" + AT + Q + "scaleM" + Q + "];",
             "}",
             "- (void)onPan:(UIPanGestureRecognizer *)g {",
             "    UIView *sup = self.btn.superview;",
@@ -101,13 +90,13 @@ workflows:
             "static NCToggler *ncHolder = nil;",
             "",
           ])
+          g = "if([defaults boolForKey:@" + AT + "(ENCRYPT(" + Q + "menu" + Q + "))])"
           a = s.find("@implementation")
           print("anchor:", a)
           if a >= 0: s = s[:a] + decl + s[a:]
-          g = 'if([defaults boolForKey:@(ENCRYPT("menu"))])'
           print("gate:", s.count(g))
-          s = s.replace(g, 'if(ncMenuOpen)')
-          i = s.find('if(ncMenuOpen) {')
+          s = s.replace(g, "if(ncMenuOpen)")
+          i = s.find("if(ncMenuOpen) {")
           wrapped = False
           if i >= 0:
               j = s.find("{", i)
@@ -121,14 +110,13 @@ workflows:
                       if depth == 0: break
                   k += 1
               body = s[j+1:k]
-              s = s[:i] + 'if(ncMenuOpen) @try {' + body + '} @catch (NSException *ncE) { ncMenuOpen = false; }' + s[k+1:]
+              s = s[:i] + "if(ncMenuOpen) @try {" + body + "} @catch (NSException *ncE) { ncMenuOpen = false; }" + s[k+1:]
               wrapped = True
           print("wrapped:", wrapped)
           icon = "\n".join([
             "if(1) {",
             "    static dispatch_once_t ncOnce;",
             "    dispatch_once(&ncOnce, ^{",
-            "        [NCToggler installHandler];",
             "        ncHolder = [NCToggler new];",
             "        ncHolder.scaleBase = 0.674f;",
             "        UIButton *b = [UIButton buttonWithType:UIButtonTypeCustom];",
@@ -151,15 +139,19 @@ workflows:
             "    MenDeal = ncMenuOpen;",
             "}",
           ])
-          m = re.search(r'if\(\[defaults boolForKey:@\(ENCRYPT\("auth"\)\)\] != YES\) \{.*?ImGui::End\(\);\s*\}', s, re.S)
+          m = re.search(r"if\(\[defaults boolForKey:@" + AT + "\(ENCRYPT\(" + Q + "auth" + Q + "\)\)\] != YES\) \{.*?ImGui::End\(\);\s*\}", s, re.S)
           print("login block:", bool(m))
           if m: s = s[:m.start()] + icon + s[m.end():]
-          n = len(re.findall(r'^\s*- \(void\)showAlert', s, re.M))
+          zc = len(re.findall(r"^\s*void\s+zisha\s*\(int\s+socketid\)\s*\{", s, re.M))
+          hc = len(re.findall(r"^\s*void\s+hunjia\s*\(int\s+socketid\)\s*\{", s, re.M))
+          print("zisha defs:", zc, "hunjia defs:", hc)
+          s = re.sub(r"(^\s*void\s+(?:zisha|hunjia)\s*\(int\s+socketid\)\s*\{)", r"\1\n    return;", s, flags=re.M)
+          sn = len(re.findall(r"^\s*- \([^)]*\)\s*\w*[Ss]end\w*[^\n]*\{", s, re.M))
+          print("send-methods:", sn)
+          s = re.sub(r"(^\s*- \([^)]*\)\s*\w*[Ss]end\w*[^\n]*\{)", r"\1\n    return;", s, flags=re.M)
+          n = len(re.findall(r"^\s*- \(void\)showAlert", s, re.M))
           print("showAlert:", n)
-          s = re.sub(r'(^\s*- \(void\)showAlert[^\n]*\{)', r'\1\n    return;', s, flags=re.M)
-          ns = len(re.findall(r'^\s*- \([^)]*\)\s*(sendKeyToServer|checkKey|validateKey|fetchKey|requestKey)', s, re.M))
-          print("net stubbed:", ns)
-          s = re.sub(r'(^\s*- \([^)]*\)\s*(?:sendKeyToServer|checkKey|validateKey|fetchKey|requestKey)[^\n]*\{)', r'\1\n    return;', s, flags=re.M)
+          s = re.sub(r"(^\s*- \(void\)showAlert[^\n]*\{)", r"\1\n    return;", s, flags=re.M)
           s = s.replace("ImGuiWindowFlags_NoResize", "0")
           s = s.replace("ImGuiWindowFlags_NoMove", "0")
           open(p, "w", encoding="utf-8").write(s)
@@ -167,12 +159,10 @@ workflows:
           PYEOF
           rm -f IMGUI/initializer_list
           for f in $(find . -name '*.c' -not -path './.theos/*'); do cp "$f" "${f%.c}.m"; rm "$f"; done
-          echo '########## NETWORK CALLS IN SOURCE ##########'
-          grep -n 'NSURLSession\|dataTaskWith\|NSURLConnection\|socket\|connect(' ImGuiDrawView.mm | head -20
-          echo '########## MENU BODY ##########'
-          grep -n -A22 'if(ncMenuOpen) @try' ImGuiDrawView.mm | head -28
           echo '########## VERIFY ##########'
-          grep -n 'badge\|installHandler\|@try\|68, 68' ImGuiDrawView.mm | head -8
+          grep -n 'badge\|@try\|68, 68' ImGuiDrawView.mm | head -6
+          grep -n 'void zisha\|void hunjia' ImGuiDrawView.mm | head -6
+          grep -n 'if(ncMenuOpen)\|MenDeal = ncMenuOpen' ImGuiDrawView.mm | head -4
           echo '############# END #############'
       - name: Generate Makefile
         script: |
