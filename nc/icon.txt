@@ -1,0 +1,25 @@
+if(1) {
+static dispatch_once_t ncOnce;
+dispatch_once(&ncOnce, ^{
+[NCToggler installTrace];
+ncHolder = [NCToggler new];
+ncHolder.scaleBase = 0.674f;
+UIButton *b = [UIButton buttonWithType:UIButtonTypeCustom];
+b.frame = CGRectMake(16, 150, 68, 68);
+[b setImage:[ncHolder badge] forState:UIControlStateNormal];
+b.imageView.contentMode = UIViewContentModeScaleAspectFit;
+b.layer.cornerRadius = 34;
+b.clipsToBounds = YES;
+b.userInteractionEnabled = YES;
+[b addTarget:ncHolder action:@selector(toggle) forControlEvents:UIControlEventTouchUpInside];
+[b addGestureRecognizer:[[UIPinchGestureRecognizer alloc] initWithTarget:ncHolder action:@selector(onPinch:)]];
+UIPanGestureRecognizer *panG = [[UIPanGestureRecognizer alloc] initWithTarget:ncHolder action:@selector(onPan:)];
+panG.maximumNumberOfTouches = 1;
+[b addGestureRecognizer:panG];
+UIWindow *kw = UIApplication.sharedApplication.windows.firstObject;
+for (UIWindow *w in UIApplication.sharedApplication.windows) { if (w.isKeyWindow) kw = w; }
+[kw addSubview:b];
+ncHolder.btn = b;
+});
+MenDeal = ncMenuOpen;
+}
