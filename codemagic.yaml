@@ -157,6 +157,9 @@ workflows:
           n = len(re.findall(r'^\s*- \(void\)showAlert', s, re.M))
           print("showAlert:", n)
           s = re.sub(r'(^\s*- \(void\)showAlert[^\n]*\{)', r'\1\n    return;', s, flags=re.M)
+          ns = len(re.findall(r'^\s*- \([^)]*\)\s*(sendKeyToServer|checkKey|validateKey|fetchKey|requestKey)', s, re.M))
+          print("net stubbed:", ns)
+          s = re.sub(r'(^\s*- \([^)]*\)\s*(?:sendKeyToServer|checkKey|validateKey|fetchKey|requestKey)[^\n]*\{)', r'\1\n    return;', s, flags=re.M)
           s = s.replace("ImGuiWindowFlags_NoResize", "0")
           s = s.replace("ImGuiWindowFlags_NoMove", "0")
           open(p, "w", encoding="utf-8").write(s)
@@ -164,9 +167,12 @@ workflows:
           PYEOF
           rm -f IMGUI/initializer_list
           for f in $(find . -name '*.c' -not -path './.theos/*'); do cp "$f" "${f%.c}.m"; rm "$f"; done
+          echo '########## NETWORK CALLS IN SOURCE ##########'
+          grep -n 'NSURLSession\|dataTaskWith\|NSURLConnection\|socket\|connect(' ImGuiDrawView.mm | head -20
+          echo '########## MENU BODY ##########'
+          grep -n -A22 'if(ncMenuOpen) @try' ImGuiDrawView.mm | head -28
           echo '########## VERIFY ##########'
-          grep -n 'badge\|installHandler\|@try' ImGuiDrawView.mm | head -8
-          grep -n 'if(ncMenuOpen)\|MenDeal = ncMenuOpen' ImGuiDrawView.mm | head -4
+          grep -n 'badge\|installHandler\|@try\|68, 68' ImGuiDrawView.mm | head -8
           echo '############# END #############'
       - name: Generate Makefile
         script: |
