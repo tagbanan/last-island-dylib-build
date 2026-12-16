@@ -22,13 +22,17 @@ workflows:
           unzip -o "$ZIP" -d src > /dev/null
           cd src/hehhehhehe
           awk '{print} /- *\(void\)checkKeyWithCompletion:/ && !d {print "    if (completion) { completion(YES); return; }"; d=1}' FCUUID/KeyChecker.m > k.tmp && mv k.tmp FCUUID/KeyChecker.m
+          perl -pi -e 's/if\(\[defaults boolForKey:@\(ENCRYPT\("auth"\)\)\] != YES\)/if(0)/' ImGuiDrawView.mm
           perl -pi -e 's/HEXIPA/null code/g; s/HexIpa/null code/g' ImGuiDrawView.mm
           perl -pi -e 's/hexipakey/nullcodekey/g; s/hexipadeviceid/nullcodedeviceid/g' ImGuiDrawView.mm
           rm -f IMGUI/initializer_list
           for f in $(find . -name '*.c' -not -path './.theos/*'); do cp "$f" "${f%.c}.m"; rm "$f"; done
-          echo '########## LOGIN BLOCK 645-705 ##########'
-          sed -n '645,705p' ImGuiDrawView.mm
-          echo '############# END #############'
+          echo '########## verify ##########'
+          grep -n 'if(0)' ImGuiDrawView.mm | head -5
+          grep -n 'boolForKey' ImGuiDrawView.mm | head -5
+          grep -n 'null code' ImGuiDrawView.mm | head -5
+          grep -n 'completion(YES)' FCUUID/KeyChecker.m | head -3
+          echo '######## end verify ########'
       - name: Generate Makefile
         script: |
           cd src/hehhehhehe
