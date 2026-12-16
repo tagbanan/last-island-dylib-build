@@ -24,6 +24,7 @@ workflows:
           awk '{print} /- *\(void\)checkKeyWithCompletion:/ && !d {print "    if (completion) { completion(YES); return; }"; d=1}' FCUUID/KeyChecker.m > k.tmp && mv k.tmp FCUUID/KeyChecker.m
           perl -pi -e 's/HEXIPA/null code/g; s/HexIpa/null code/g' ImGuiDrawView.mm
           perl -pi -e 's/hexipakey/nullcodekey/g; s/hexipadeviceid/nullcodedeviceid/g' ImGuiDrawView.mm
+          perl -pi -e 's/static bool MenDeal = true;/static bool MenDeal = false;/' ImGuiDrawView.mm
           python3 - <<'PYEOF'
           import re
           p = "ImGuiDrawView.mm"
@@ -45,16 +46,9 @@ workflows:
           rm -f IMGUI/initializer_list
           for f in $(find . -name '*.c' -not -path './.theos/*'); do cp "$f" "${f%.c}.m"; rm "$f"; done
           echo '########## VERIFY ##########'
+          grep -n 'MenDeal = false' ImGuiDrawView.mm | head -3
           grep -n 'nullcode_icon' ImGuiDrawView.mm | head -3
           grep -n 'if(true)' ImGuiDrawView.mm | head -5
-          echo '########## MENDEAL ##########'
-          grep -n 'MenDeal' ImGuiDrawView.mm | head -15
-          echo '########## 150-215 ##########'
-          sed -n '150,215p' ImGuiDrawView.mm
-          echo '########## 295-425 ##########'
-          sed -n '295,425p' ImGuiDrawView.mm
-          echo '########## 838-862 ##########'
-          sed -n '838,862p' ImGuiDrawView.mm
           echo '############# END #############'
       - name: Generate Makefile
         script: |
