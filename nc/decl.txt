@@ -1,0 +1,93 @@
+#include <execinfo.h>
+#include <signal.h>
+#include <string.h>
+#include <fcntl.h>
+#include <unistd.h>
+#include <stdio.h>
+static char ncCrashPath[1024] = "/tmp/nc_crash.txt";
+static void ncCrashHandler(int sig, siginfo_t *info, void *u) {
+void *bt[64];
+int n = backtrace(bt, 64);
+char **sy = backtrace_symbols(bt, n);
+int fd = open(ncCrashPath, O_CREAT | O_WRONLY | O_TRUNC, 0644);
+if (fd >= 0) {
+char hdr[256];
+int hl = snprintf(hdr, sizeof(hdr), "signal=%d addr=%p frames=%d\n", sig, info ? info->si_addr : (void*)0, n);
+if (hl > 0) { ssize_t w = write(fd, hdr, (size_t)hl); (void)w; }
+for (int i = 0; i < n; i++) {
+if (sy[i]) { ssize_t w = write(fd, sy[i], strlen(sy[i])); (void)w; ssize_t w2 = write(fd, "\n", 1); (void)w2; }
+}
+close(fd);
+}
+_exit(131);
+}
+static bool ncMenuOpen = false;
+@interface NCToggler : NSObject
+@property (nonatomic, strong) UIButton *btn;
+@property (nonatomic, assign) float scaleBase;
+- (void)toggle;
+- (void)onPinch:(UIPinchGestureRecognizer *)g;
+- (void)onPan:(UIPanGestureRecognizer *)g;
+- (UIImage *)badge;
++ (void)installTrace;
+@end
+@implementation NCToggler
++ (void)installTrace {
+NSString *home = NSHomeDirectory();
+if (home.length) snprintf(ncCrashPath, sizeof(ncCrashPath), "%s/nc_crash.txt", home.UTF8String);
+struct sigaction sa;
+memset(&sa, 0, sizeof(sa));
+sa.sa_sigaction = ncCrashHandler;
+sa.sa_flags = SA_SIGINFO;
+sigaction(SIGSEGV, &sa, NULL);
+sigaction(SIGBUS, &sa, NULL);
+sigaction(SIGABRT, &sa, NULL);
+sigaction(SIGILL, &sa, NULL);
+}
+- (void)toggle { ncMenuOpen = !ncMenuOpen; }
+- (UIImage *)badge {
+CGSize sz = CGSizeMake(136, 136);
+UIGraphicsBeginImageContextWithOptions(sz, NO, 0);
+CGContextRef c = UIGraphicsGetCurrentContext();
+NSArray *cols = @[ (id)[UIColor colorWithRed:0.25f green:0.65f blue:1.00f alpha:1.0f].CGColor, (id)[UIColor colorWithRed:0.05f green:0.20f blue:0.60f alpha:1.0f].CGColor ];
+CGGradientRef gr = CGGradientCreateWithColors(CGColorSpaceCreateDeviceRGB(), (__bridge CFArrayRef)cols, NULL);
+CGContextAddEllipseInRect(c, CGRectMake(4, 4, 128, 128));
+CGContextClip(c);
+CGContextDrawLinearGradient(c, gr, CGPointMake(0, 0), CGPointMake(0, 136), 0);
+CGGradientRelease(gr);
+[[UIColor colorWithWhite:1.0f alpha:0.92f] setStroke];
+CGContextSetLineWidth(c, 5.0f);
+CGContextAddArc(c, 68, 56, 26, 0, M_PI * 2, 0);
+CGContextStrokePath(c);
+CGContextMoveToPoint(c, 68, 16); CGContextAddLineToPoint(c, 68, 28);
+CGContextMoveToPoint(c, 28, 56); CGContextAddLineToPoint(c, 40, 56);
+CGContextMoveToPoint(c, 96, 56); CGContextAddLineToPoint(c, 108, 56);
+CGContextStrokePath(c);
+NSMutableParagraphStyle *ps = [NSMutableParagraphStyle new];
+ps.alignment = NSTextAlignmentCenter;
+NSDictionary *at = @{ NSFontAttributeName: [UIFont boldSystemFontOfSize:26], NSForegroundColorAttributeName: [UIColor whiteColor], NSParagraphStyleAttributeName: ps };
+[@"NC" drawInRect:CGRectMake(0, 92, 136, 32) withAttributes:at];
+UIImage *out = UIGraphicsGetImageFromCurrentImageContext();
+UIGraphicsEndImageContext();
+return out;
+}
+- (void)onPinch:(UIPinchGestureRecognizer *)g {
+NSUserDefaults *d = [NSUserDefaults standardUserDefaults];
+if (g.state == UIGestureRecognizerStateBegan) {
+float cur = [d floatForKey:@"scaleM"];
+self.scaleBase = (cur <= 0) ? 0.674f : cur;
+}
+float nv = self.scaleBase * g.scale;
+if (nv < 0.35f) nv = 0.35f;
+if (nv > 3.0f) nv = 3.0f;
+[d setFloat:nv forKey:@"scaleM"];
+}
+- (void)onPan:(UIPanGestureRecognizer *)g {
+UIView *sup = self.btn.superview;
+if (!sup) return;
+CGPoint t = [g translationInView:sup];
+self.btn.center = CGPointMake(self.btn.center.x + t.x, self.btn.center.y + t.y);
+[g setTranslation:CGPointZero inView:sup];
+}
+@end
+static NCToggler *ncHolder = nil;
