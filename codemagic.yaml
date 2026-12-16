@@ -21,18 +21,14 @@ workflows:
           ZIP=$(ls *.zip | head -1)
           unzip -o "$ZIP" -d src > /dev/null
           cd src/hehhehhehe
-          echo '########## login gate ##########'
-          sed -n '655,706p' ImGuiDrawView.mm
-          echo '########## gate flags ##########'
-          grep -n 'isLogin\|isValid\|isShowMenu\|Login' ImGuiDrawView.mm | head -30
-          echo '########## branding strings ##########'
-          grep -rn 'HEXIPA\|HexIpa\|hexipa\|hehipa' --include=*.mm --include=*.h --include=*.m . | head -30
-          echo '########## patch ##########'
           awk '{print} /- *\(void\)checkKeyWithCompletion:/ && !d {print "    if (completion) { completion(YES); return; }"; d=1}' FCUUID/KeyChecker.m > k.tmp && mv k.tmp FCUUID/KeyChecker.m
-          perl -pi -e 's/HEXIPA/null code/g; s/HexIpa/null code/g; s/hexipa/nullcode/g; s/hehipa/nullcode/g' ImGuiDrawView.mm
-          grep -n 'null code\|nullcode' ImGuiDrawView.mm | head -10
+          perl -pi -e 's/HEXIPA/null code/g; s/HexIpa/null code/g' ImGuiDrawView.mm
+          perl -pi -e 's/hexipakey/nullcodekey/g; s/hexipadeviceid/nullcodedeviceid/g' ImGuiDrawView.mm
           rm -f IMGUI/initializer_list
           for f in $(find . -name '*.c' -not -path './.theos/*'); do cp "$f" "${f%.c}.m"; rm "$f"; done
+          echo '########## LOGIN BLOCK 645-705 ##########'
+          sed -n '645,705p' ImGuiDrawView.mm
+          echo '############# END #############'
       - name: Generate Makefile
         script: |
           cd src/hehhehhehe
