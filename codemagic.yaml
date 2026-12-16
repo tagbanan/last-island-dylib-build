@@ -24,31 +24,94 @@ workflows:
           awk '{print} /- *\(void\)checkKeyWithCompletion:/ && !d {print "    if (completion) { completion(YES); return; }"; d=1}' FCUUID/KeyChecker.m > k.tmp && mv k.tmp FCUUID/KeyChecker.m
           perl -pi -e 's/HEXIPA/null code/g; s/HexIpa/null code/g' ImGuiDrawView.mm
           perl -pi -e 's/hexipakey/nullcodekey/g; s/hexipadeviceid/nullcodedeviceid/g' ImGuiDrawView.mm
-          perl -pi -e 's/static bool MenDeal = true;/static bool MenDeal = false;/' ImGuiDrawView.mm
           python3 - <<'PYEOF'
           import re
           p = "ImGuiDrawView.mm"
           s = open(p, encoding="utf-8", errors="replace").read()
-          gate_old = 'if([defaults boolForKey:@(ENCRYPT("menu"))])'
-          print("gate count:", s.count(gate_old))
-          s = s.replace(gate_old, 'if(true)')
+          decl = "\n".join([
+            "static bool ncMenuOpen = false;",
+            "@interface NCToggler : NSObject",
+            "@property (nonatomic, strong) UIButton *btn;",
+            "@property (nonatomic, assign) float scaleBase;",
+            "- (void)toggle;",
+            "- (void)onPinch:(UIPinchGestureRecognizer *)g;",
+            "- (void)onPan:(UIPanGestureRecognizer *)g;",
+            "@end",
+            "@implementation NCToggler",
+            "- (void)toggle { ncMenuOpen = !ncMenuOpen; }",
+            "- (void)onPinch:(UIPinchGestureRecognizer *)g {",
+            "    NSUserDefaults *d = [NSUserDefaults standardUserDefaults];",
+            "    if (g.state == UIGestureRecognizerStateBegan) {",
+            "        float cur = [d floatForKey:@\"scaleM\"];",
+            "        self.scaleBase = (cur <= 0) ? 0.674f : cur;",
+            "    }",
+            "    float nv = self.scaleBase * g.scale;",
+            "    if (nv < 0.35f) nv = 0.35f;",
+            "    if (nv > 3.0f) nv = 3.0f;",
+            "    [d setFloat:nv forKey:@\"scaleM\"];",
+            "    [d synchronize];",
+            "}",
+            "- (void)onPan:(UIPanGestureRecognizer *)g {",
+            "    UIView *sup = self.btn.superview;",
+            "    if (!sup) return;",
+            "    CGPoint t = [g translationInView:sup];",
+            "    self.btn.center = CGPointMake(self.btn.center.x + t.x, self.btn.center.y + t.y);",
+            "    [g setTranslation:CGPointZero inView:sup];",
+            "}",
+            "@end",
+            "static NCToggler *ncHolder = nil;",
+            "",
+          ])
+          a = s.find("static bool MenDeal")
+          print("anchor:", a)
+          if a >= 0: s = s[:a] + decl + s[a:]
+          g = 'if([defaults boolForKey:@(ENCRYPT("menu"))])'
+          print("gate:", s.count(g))
+          s = s.replace(g, 'if(ncMenuOpen)')
+          icon = "\n".join([
+            "if(1) {",
+            "    static dispatch_once_t ncOnce;",
+            "    dispatch_once(&ncOnce, ^{",
+            "        ncHolder = [NCToggler new];",
+            "        ncHolder.scaleBase = 0.674f;",
+            "        UIButton *b = [UIButton buttonWithType:UIButtonTypeSystem];",
+            "        b.frame = CGRectMake(16, 150, 96, 96);",
+            "        b.backgroundColor = [UIColor colorWithRed:0.10f green:0.45f blue:0.90f alpha:0.90f];",
+            "        [b setTitle:@\"NC\" forState:UIControlStateNormal];",
+            "        [b setTitleColor:UIColor.whiteColor forState:UIControlStateNormal];",
+            "        b.titleLabel.font = [UIFont boldSystemFontOfSize:34];",
+            "        b.layer.cornerRadius = 48;",
+            "        b.clipsToBounds = YES;",
+            "        b.userInteractionEnabled = YES;",
+            "        [b addTarget:ncHolder action:@selector(toggle) forControlEvents:UIControlEventTouchUpInside];",
+            "        [b addGestureRecognizer:[[UIPinchGestureRecognizer alloc] initWithTarget:ncHolder action:@selector(onPinch:)]];",
+            "        UIPanGestureRecognizer *panG = [[UIPanGestureRecognizer alloc] initWithTarget:ncHolder action:@selector(onPan:)];",
+            "        panG.maximumNumberOfTouches = 1;",
+            "        [b addGestureRecognizer:panG];",
+            "        UIWindow *kw = UIApplication.sharedApplication.windows.firstObject;",
+            "        for (UIWindow *w in UIApplication.sharedApplication.windows) { if (w.isKeyWindow) kw = w; }",
+            "        [kw addSubview:b];",
+            "        ncHolder.btn = b;",
+            "    });",
+            "    MenDeal = ncMenuOpen;",
+            "}",
+          ])
           m = re.search(r'if\(\[defaults boolForKey:@\(ENCRYPT\("auth"\)\)\] != YES\) \{.*?ImGui::End\(\);\s*\}', s, re.S)
-          print("login block found:", bool(m))
-          icon = 'if(1) {\n        ImGui::SetNextWindowPos(ImVec2(16, 140), ImGuiCond_FirstUseEver);\n        ImGui::SetNextWindowSize(ImVec2(70, 70), ImGuiCond_FirstUseEver);\n        ImGuiWindowFlags fnc = ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoBringToFrontOnFocus;\n        ImGui::Begin("##nullcode_icon", nullptr, fnc);\n        if (ImGui::Button("NC", ImVec2(54, 54))) { MenDeal = !MenDeal; }\n        ImGui::End();\n    }'
-          if m:
-              s = s[:m.start()] + icon + s[m.end():]
+          print("login block:", bool(m))
+          if m: s = s[:m.start()] + icon + s[m.end():]
           n = len(re.findall(r'^\s*- \(void\)showAlert', s, re.M))
-          print("showAlert methods:", n)
+          print("showAlert:", n)
           s = re.sub(r'(^\s*- \(void\)showAlert[^\n]*\{)', r'\1\n    return;', s, flags=re.M)
+          s = s.replace("ImGuiWindowFlags_NoResize", "0")
+          s = s.replace("ImGuiWindowFlags_NoMove", "0")
           open(p, "w", encoding="utf-8").write(s)
-          print("patch done")
+          print("done")
           PYEOF
           rm -f IMGUI/initializer_list
           for f in $(find . -name '*.c' -not -path './.theos/*'); do cp "$f" "${f%.c}.m"; rm "$f"; done
           echo '########## VERIFY ##########'
-          grep -n 'MenDeal = false' ImGuiDrawView.mm | head -3
-          grep -n 'nullcode_icon' ImGuiDrawView.mm | head -3
-          grep -n 'if(true)' ImGuiDrawView.mm | head -5
+          grep -n 'scaleBase\|onPinch\|onPan' ImGuiDrawView.mm | head -12
+          grep -n 'if(ncMenuOpen)\|MenDeal = ncMenuOpen' ImGuiDrawView.mm | head -5
           echo '############# END #############'
       - name: Generate Makefile
         script: |
@@ -68,7 +131,7 @@ workflows:
 
           DOBBY_LIB = $(shell ls 5Toubun/libdobby_fixed.a 2>/dev/null || ls 5Toubun/libdobby.a 2>/dev/null)
 
-          nullcode_FRAMEWORKS = UIKit Foundation QuartzCore CoreGraphics Metal MetalKit AVFoundation CoreFoundation CoreText ImageIO
+          nullcode_FRAMEWORKS = UIKit Foundation QuartzCore CoreGraphics Metal MetalKit AVFoundation CoreFoundation CoreText ImageIO Security
           nullcode_CFLAGS = -fobjc-arc -I. -I./IMGUI -I./KittyMemory -I./5Toubun -Wno-error
           nullcode_CCFLAGS = -fobjc-arc -std=c++17 -I. -I./IMGUI -I./KittyMemory -I./5Toubun -Wno-error
           nullcode_LDFLAGS = -F./ -weak_framework JRMemory -weak_framework CydiaSubstrate $(DOBBY_LIB) -lc++
